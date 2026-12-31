@@ -25,9 +25,11 @@
 
   const W = canvas.width;
   const H = canvas.height;
+  const TOTAL_LEVELS = 3;
   let MAX_TOWERS = 8;
-  let TOTAL_WAVES = 8;
+  let TOTAL_WAVES = 3;
   let currentLevel = 1;
+  let unlockedLevel = 1;
 
   const TOWER_TYPES = {
     pulse: {
@@ -65,14 +67,15 @@
     },
   };
 
-  // Level 1 and Level 2 configurations
+  // Level 1 (Very Easy), Level 2 (Easy), Level 3 (Medium) configurations
   const LEVELS = {
     1: {
-      name: 'Level 1 — Starter',
+      name: 'Level 1 — Starter (Very Easy)',
       maxTowers: 8,
-      startGold: 180,
-      startLives: 10,
-      totalWaves: 8,
+      startGold: 260,
+      startLives: 15,
+      totalWaves: 3,
+      waveBonusGold: 50,
       path: [
         { x: -20, y: 120 },
         { x: 220, y: 120 },
@@ -98,12 +101,12 @@
       switches: [],
     },
     2: {
-      name: 'Level 2 — Switchyard',
+      name: 'Level 2 — Switchyard (Easy)',
       maxTowers: 6,
-      startGold: 165,
-      startLives: 9,
-      totalWaves: 8,
-      waveBonusGold: 40,
+      startGold: 200,
+      startLives: 10,
+      totalWaves: 5,
+      waveBonusGold: 45,
       overclockMultiplier: 1.3,
       requireSwitchForMortar: true,
       path: [
@@ -129,6 +132,42 @@
       switches: [
         { id: 0, x: 320, y: 455, radius: 18, active: false, label: 'SW-A' },
         { id: 1, x: 600, y: 95, radius: 18, active: false, label: 'SW-B' },
+      ],
+    },
+    3: {
+      name: 'Level 3 — Gauntlet (Medium)',
+      maxTowers: 6,
+      startGold: 165,
+      startLives: 8,
+      totalWaves: 8,
+      waveBonusGold: 40,
+      overclockMultiplier: 1.25,
+      requireSwitchForMortar: true,
+      path: [
+        { x: -20, y: 120 },
+        { x: 160, y: 120 },
+        { x: 160, y: 420 },
+        { x: 360, y: 420 },
+        { x: 360, y: 120 },
+        { x: 580, y: 120 },
+        { x: 580, y: 420 },
+        { x: 780, y: 420 },
+        { x: 780, y: 160 },
+        { x: W + 24, y: 160 },
+      ],
+      pads: [
+        { id: 0, x: 90, y: 260, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 1, x: 260, y: 215, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 2, x: 260, y: 325, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 3, x: 470, y: 215, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 4, x: 470, y: 325, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 5, x: 680, y: 230, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 6, x: 680, y: 340, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 7, x: 865, y: 290, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+      ],
+      switches: [
+        { id: 0, x: 260, y: 80, radius: 18, active: false, label: 'SW-A' },
+        { id: 1, x: 680, y: 470, radius: 18, active: false, label: 'SW-B' },
       ],
     },
   };
@@ -316,9 +355,12 @@
         ? `All ${TOTAL_WAVES} waves cleared in ${timeStr}. Score: ${score} · Lives left: ${lives}.`
         : `Base core lost all lives on wave ${wave} of ${TOTAL_WAVES} (${timeStr}). Score: ${score}.`;
     }
-    overlayBtn.textContent = victory && currentLevel === 2 ? 'Play Again' : 'Retry';
+    if (victory && currentLevel < TOTAL_LEVELS) {
+      unlockedLevel = Math.max(unlockedLevel, currentLevel + 1);
+    }
+    overlayBtn.textContent = victory && currentLevel === TOTAL_LEVELS ? 'Play Again' : 'Retry';
     if (nextBtn) {
-      nextBtn.style.display = victory && currentLevel === 1 ? 'inline-block' : 'none';
+      nextBtn.style.display = victory && currentLevel < TOTAL_LEVELS && unlockedLevel > currentLevel ? 'inline-block' : 'none';
     }
     overlay.classList.remove('hidden');
   }
@@ -326,7 +368,7 @@
   function updateHUD() {
     const spec = TOWER_TYPES[selectedType];
     const remaining = gold - spec.cost;
-    if (levelEl) levelEl.textContent = `${currentLevel} / 2`;
+    if (levelEl) levelEl.textContent = `${currentLevel} / ${TOTAL_LEVELS}`;
     waveEl.textContent = `${wave} / ${TOTAL_WAVES}`;
     livesEl.textContent = String(lives);
     goldEl.textContent = String(gold);
@@ -1093,14 +1135,16 @@
   startBtn.addEventListener('click', startGame);
   retryBtn.addEventListener('click', startGame);
   overlayBtn.addEventListener('click', () => {
-    if (state === 'victory' && currentLevel === 2) {
+    if (state === 'victory' && currentLevel === TOTAL_LEVELS) {
       currentLevel = 1;
     }
     startGame();
   });
   if (nextBtn) {
     nextBtn.addEventListener('click', () => {
-      currentLevel = 2;
+      if (currentLevel < unlockedLevel && currentLevel < TOTAL_LEVELS) {
+        currentLevel += 1;
+      }
       startGame();
     });
   }
