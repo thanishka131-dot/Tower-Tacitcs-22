@@ -168,6 +168,9 @@
   let elapsedTime = 0;
   let focusedPadIndex = 0;
   let pendingAction = null;
+  let padFeedback = { index: -1, type: null, timer: 0 };
+  const prefersReducedMotion =
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const heldKeys = new Set();
 
   let rafId = null;
@@ -218,6 +221,7 @@
     popups = [];
     hasPlacedFirstTower = false;
     pendingAction = null;
+    padFeedback = { index: -1, type: null, timer: 0 };
     elapsedTime = 0;
     focusedPadIndex = 0;
     if (nextBtn) nextBtn.style.display = 'none';
@@ -348,6 +352,10 @@
       const mins = String(Math.floor(total / 60)).padStart(2, '0');
       const secs = String(total % 60).padStart(2, '0');
       timeEl.textContent = `${mins}:${secs}`;
+    }
+
+    if (padFeedback.timer > 0) {
+      padFeedback.timer = Math.max(0, padFeedback.timer - dt);
     }
 
     // Process queued build/refund action once per press inside update()
@@ -655,6 +663,25 @@
         ctx.stroke();
       }
 
+      // Success / invalid action outline feedback (aligned to p.radius, respects reduced motion)
+      if (padFeedback.timer > 0 && padFeedback.index === i) {
+        const t = padFeedback.timer / 0.45;
+        const shakeX =
+          padFeedback.type === 'invalid' && !prefersReducedMotion
+            ? Math.sin(t * Math.PI * 6) * 4 * t
+            : 0;
+        const ringExpand =
+          padFeedback.type === 'success' && !prefersReducedMotion ? (1 - t) * 10 : 0;
+        ctx.beginPath();
+        ctx.arc(p.x + shakeX, p.y, p.radius + 3 + ringExpand, 0, Math.PI * 2);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle =
+          padFeedback.type === 'success'
+            ? `rgba(74, 222, 128, ${0.4 + t * 0.6})`
+            : `rgba(251, 113, 133, ${0.4 + t * 0.6})`;
+        ctx.stroke();
+      }
+
       if (p.state !== 'completed') {
         ctx.beginPath();
         ctx.moveTo(p.x - 6, p.y);
@@ -869,6 +896,7 @@
     const pad = PADS[padIndex];
     if (towers.some((t) => t.padIndex === padIndex)) return;
     if (towers.length >= MAX_TOWERS) {
+      padFeedback = { index: padIndex, type: 'invalid', timer: 0.4 };
       addPopup(pad.x, pad.y - 20, 'Tower cap reached', '#fb7185');
       return;
     }
@@ -879,10 +907,12 @@
       selectedType === 'mortar' &&
       !SWITCHES.some((s) => s.label === 'SW-B' && s.active)
     ) {
+      padFeedback = { index: padIndex, type: 'invalid', timer: 0.4 };
       addPopup(pad.x, pad.y - 20, 'Enable SW-B for Mortar', '#f59e0b');
       return;
     }
     if (gold < spec.cost) {
+      padFeedback = { index: padIndex, type: 'invalid', timer: 0.4 };
       addPopup(pad.x, pad.y - 20, `Need ${spec.cost - gold} more cr`, '#fb7185');
       return;
     }
@@ -906,7 +936,8 @@
       angle: 0,
     });
     hasPlacedFirstTower = true;
-    spawnParticles(pad.x, pad.y, spec.color, 8);
+    padFeedback = { index: padIndex, type: 'success', timer: 0.45 };
+    spawnParticles(pad.x, pad.y, spec.color, prefersReducedMotion ? 0 : 8);
     addPopup(pad.x, pad.y - 24, `-${spec.cost} cr`, '#4ade80');
     updateHUD();
   }
