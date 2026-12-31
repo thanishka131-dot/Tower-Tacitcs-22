@@ -316,7 +316,7 @@
         ? `All ${TOTAL_WAVES} waves cleared in ${timeStr}. Score: ${score} · Lives left: ${lives}.`
         : `Base core lost all lives on wave ${wave} of ${TOTAL_WAVES} (${timeStr}). Score: ${score}.`;
     }
-    overlayBtn.textContent = 'Retry';
+    overlayBtn.textContent = victory && currentLevel === 2 ? 'Play Again' : 'Retry';
     if (nextBtn) {
       nextBtn.style.display = victory && currentLevel === 1 ? 'inline-block' : 'none';
     }
@@ -1094,7 +1094,12 @@
   if (muteBtn) muteBtn.addEventListener('click', toggleMute);
   startBtn.addEventListener('click', startGame);
   retryBtn.addEventListener('click', startGame);
-  overlayBtn.addEventListener('click', startGame);
+  overlayBtn.addEventListener('click', () => {
+    if (state === 'victory' && currentLevel === 2) {
+      currentLevel = 1;
+    }
+    startGame();
+  });
   if (nextBtn) {
     nextBtn.addEventListener('click', () => {
       currentLevel = 2;
