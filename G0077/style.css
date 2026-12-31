@@ -199,6 +199,41 @@ body {
   line-height: 1.5;
 }
 
+.level-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.level-btn {
+  appearance: none;
+  border: 1px solid var(--panel-border);
+  background: #172233;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 13px;
+  padding: 9px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.level-btn:hover:not(:disabled) {
+  background: #1f3149;
+  border-color: var(--accent);
+}
+
+.level-btn.active {
+  border-color: var(--accent);
+  background: #1c3148;
+}
+
+.level-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
 .toolbar {
   flex: 0 0 auto;
   display: flex;

@@ -26,6 +26,7 @@
       </div>
       <div class="actions">
         <button id="start-btn" class="btn primary">Start</button>
+        <button id="menu-btn" class="btn">Menu</button>
         <button id="retry-btn" class="btn">Retry</button>
         <button id="mute-btn" class="btn" aria-pressed="false">Sound On</button>
       </div>
@@ -40,6 +41,11 @@
             <p id="overlay-msg">
               Place up to 8 defensive towers on glowing pads to stop incoming enemy waves.
             </p>
+            <div id="level-menu" class="level-menu" aria-label="Level select">
+              <button class="level-btn" data-level="1">Level 1 · Very Easy</button>
+              <button class="level-btn" data-level="2" disabled>Level 2 · Easy 🔒</button>
+              <button class="level-btn" data-level="3" disabled>Level 3 · Medium 🔒</button>
+            </div>
             <button id="overlay-btn" class="btn primary">Start Game</button>
             <button id="next-btn" class="btn" style="display:none; margin-left:8px;">Next Level</button>
           </div>

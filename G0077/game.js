@@ -14,8 +14,10 @@
   const scoreEl = document.getElementById('score-val');
   const timeEl = document.getElementById('time-val');
   const startBtn = document.getElementById('start-btn');
+  const menuBtn = document.getElementById('menu-btn');
   const retryBtn = document.getElementById('retry-btn');
   const muteBtn = document.getElementById('mute-btn');
+  const levelBtns = Array.from(document.querySelectorAll('.level-btn'));
   const overlay = document.getElementById('overlay');
   const overlayTitle = document.getElementById('overlay-title');
   const overlayMsg = document.getElementById('overlay-msg');
@@ -295,6 +297,29 @@
     return mixed;
   }
 
+  function updateLevelMenu() {
+    levelBtns.forEach((btn) => {
+      const lvl = Number(btn.dataset.level);
+      const locked = lvl > unlockedLevel;
+      const diff = lvl === 1 ? 'Very Easy' : lvl === 2 ? 'Easy' : 'Medium';
+      btn.disabled = locked;
+      btn.classList.toggle('active', lvl === currentLevel);
+      btn.textContent = locked
+        ? `Level ${lvl} · ${diff} 🔒`
+        : `Level ${lvl} · ${diff}`;
+    });
+  }
+
+  function openMenu() {
+    state = 'idle';
+    overlayTitle.textContent = 'Tower Tactics — Menu';
+    overlayMsg.textContent = 'Select an unlocked level. Clear each level to unlock the next.';
+    updateLevelMenu();
+    overlayBtn.textContent = `Play Level ${currentLevel}`;
+    if (nextBtn) nextBtn.style.display = 'none';
+    overlay.classList.remove('hidden');
+  }
+
   function resetGame() {
     const cfg = LEVELS[currentLevel] || LEVELS[1];
     MAX_TOWERS = cfg.maxTowers;
@@ -358,6 +383,7 @@
     if (victory && currentLevel < TOTAL_LEVELS) {
       unlockedLevel = Math.max(unlockedLevel, currentLevel + 1);
     }
+    updateLevelMenu();
     overlayBtn.textContent = victory && currentLevel === TOTAL_LEVELS ? 'Play Again' : 'Retry';
     if (nextBtn) {
       nextBtn.style.display = victory && currentLevel < TOTAL_LEVELS && unlockedLevel > currentLevel ? 'inline-block' : 'none';
@@ -1132,6 +1158,16 @@
   });
 
   if (muteBtn) muteBtn.addEventListener('click', toggleMute);
+  if (menuBtn) menuBtn.addEventListener('click', openMenu);
+  levelBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const lvl = Number(btn.dataset.level);
+      if (lvl <= unlockedLevel) {
+        currentLevel = lvl;
+        startGame();
+      }
+    });
+  });
   startBtn.addEventListener('click', startGame);
   retryBtn.addEventListener('click', startGame);
   overlayBtn.addEventListener('click', () => {
