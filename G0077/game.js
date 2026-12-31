@@ -132,6 +132,11 @@
   let PATH = LEVELS[1].path;
   let PADS = LEVELS[1].pads.map((p) => ({ ...p }));
   let SWITCHES = [];
+  // Stored separately from core Level 1 rules; active in Level 2 only
+  const LEVEL2_CONSTRAINTS = {
+    requireSwitchForMortar: true,
+    overclockMultiplier: 1.25,
+  };
 
   const ENEMY_TYPES = {
     scout: { hp: 42, speed: 92, reward: 12, radius: 11, color: '#fb7185' },
@@ -414,9 +419,13 @@
       }
     }
 
-    // Update towers
+    // Update towers (Level 2 SW-A overclocks tower fire rate)
+    const overclock =
+      currentLevel === 2 && SWITCHES.some((s) => s.label === 'SW-A' && s.active)
+        ? LEVEL2_CONSTRAINTS.overclockMultiplier
+        : 1;
     for (const t of towers) {
-      t.cooldown -= dt;
+      t.cooldown -= dt * overclock;
       if (t.cooldown > 0) continue;
 
       let target = null;
@@ -830,6 +839,15 @@
       return;
     }
     const spec = TOWER_TYPES[selectedType];
+    if (
+      currentLevel === 2 &&
+      LEVEL2_CONSTRAINTS.requireSwitchForMortar &&
+      selectedType === 'mortar' &&
+      !SWITCHES.some((s) => s.label === 'SW-B' && s.active)
+    ) {
+      addPopup(pad.x, pad.y - 20, 'Enable SW-B for Mortar', '#f59e0b');
+      return;
+    }
     if (gold < spec.cost) {
       addPopup(pad.x, pad.y - 20, `Need ${spec.cost - gold} more cr`, '#fb7185');
       return;
