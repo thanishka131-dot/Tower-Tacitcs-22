@@ -242,7 +242,7 @@
   function getPadAt(x, y) {
     for (let i = 0; i < PADS.length; i++) {
       const p = PADS[i];
-      if (Math.hypot(x - p.x, y - p.y) <= 28) return i;
+      if (Math.hypot(x - p.x, y - p.y) <= p.radius) return i;
     }
     return -1;
   }
@@ -423,12 +423,14 @@
   }
 
   function damageEnemy(enemy, index, amount, slow, color) {
+    if (!enemy || enemy.dead) return;
     enemy.hp -= amount;
     if (slow > 0) {
       enemy.slowFactor = Math.min(enemy.slowFactor, 1 - slow);
       enemy.slowTimer = 1.8;
     }
     if (enemy.hp <= 0) {
+      enemy.dead = true;
       enemies.splice(index, 1);
       gold += enemy.reward;
       score += enemy.reward * 10;
