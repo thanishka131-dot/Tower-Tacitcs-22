@@ -14,6 +14,7 @@
   const timeEl = document.getElementById('time-val');
   const startBtn = document.getElementById('start-btn');
   const retryBtn = document.getElementById('retry-btn');
+  const muteBtn = document.getElementById('mute-btn');
   const pointerEl = document.getElementById('pointer-val');
   const overlay = document.getElementById('overlay');
   const overlayTitle = document.getElementById('overlay-title');
@@ -172,6 +173,62 @@
   const prefersReducedMotion =
     window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const heldKeys = new Set();
+  let audioCtx = null;
+  let isMuted = false;
+
+  function ensureAudio() {
+    if (isMuted) return null;
+    if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playTone(freq, duration, type = 'sine', delay = 0, gainPeak = 0.08) {
+    const ctxAudio = ensureAudio();
+    if (!ctxAudio) return;
+    const now = ctxAudio.currentTime + delay;
+    const osc = ctxAudio.createOscillator();
+    const gain = ctxAudio.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(ctxAudio.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  function playSound(kind) {
+    if (isMuted) return;
+    if (kind === 'build') {
+      playTone(440, 0.1, 'sine', 0, 0.08);
+      playTone(660, 0.12, 'triangle', 0.06, 0.07);
+    } else if (kind === 'warning') {
+      playTone(190, 0.14, 'sawtooth', 0, 0.06);
+    } else if (kind === 'win') {
+      playTone(523, 0.14, 'triangle', 0, 0.08);
+      playTone(659, 0.14, 'triangle', 0.11, 0.08);
+      playTone(784, 0.24, 'triangle', 0.22, 0.09);
+    } else if (kind === 'lose') {
+      playTone(280, 0.18, 'sawtooth', 0, 0.07);
+      playTone(180, 0.28, 'sawtooth', 0.16, 0.07);
+    }
+  }
+
+  function toggleMute() {
+    isMuted = !isMuted;
+    if (muteBtn) {
+      muteBtn.textContent = isMuted ? 'Muted' : 'Sound On';
+      muteBtn.setAttribute('aria-pressed', String(isMuted));
+    }
+  }
 
   let rafId = null;
   let lastTime = 0;
@@ -249,6 +306,7 @@
   function endGame(victory, reason) {
     if (state === 'victory' || state === 'gameover') return;
     state = victory ? 'victory' : 'gameover';
+    playSound(victory ? 'win' : 'lose');
     const timeStr = formatTime(elapsedTime);
     overlayTitle.textContent = victory ? 'Sector Secured!' : 'Defense Breached';
     if (reason) {
@@ -897,6 +955,7 @@
     if (towers.some((t) => t.padIndex === padIndex)) return;
     if (towers.length >= MAX_TOWERS) {
       padFeedback = { index: padIndex, type: 'invalid', timer: 0.4 };
+      playSound('warning');
       addPopup(pad.x, pad.y - 20, 'Tower cap reached', '#fb7185');
       return;
     }
@@ -908,11 +967,13 @@
       !SWITCHES.some((s) => s.label === 'SW-B' && s.active)
     ) {
       padFeedback = { index: padIndex, type: 'invalid', timer: 0.4 };
+      playSound('warning');
       addPopup(pad.x, pad.y - 20, 'Enable SW-B for Mortar', '#f59e0b');
       return;
     }
     if (gold < spec.cost) {
       padFeedback = { index: padIndex, type: 'invalid', timer: 0.4 };
+      playSound('warning');
       addPopup(pad.x, pad.y - 20, `Need ${spec.cost - gold} more cr`, '#fb7185');
       return;
     }
@@ -937,6 +998,7 @@
     });
     hasPlacedFirstTower = true;
     padFeedback = { index: padIndex, type: 'success', timer: 0.45 };
+    playSound('build');
     spawnParticles(pad.x, pad.y, spec.color, prefersReducedMotion ? 0 : 8);
     addPopup(pad.x, pad.y - 24, `-${spec.cost} cr`, '#4ade80');
     updateHUD();
@@ -1029,6 +1091,7 @@
     heldKeys.clear();
   });
 
+  if (muteBtn) muteBtn.addEventListener('click', toggleMute);
   startBtn.addEventListener('click', startGame);
   retryBtn.addEventListener('click', startGame);
   overlayBtn.addEventListener('click', startGame);
