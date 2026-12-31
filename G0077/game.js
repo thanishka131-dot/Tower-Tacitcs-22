@@ -107,6 +107,8 @@
   let projectiles = [];
   let particles = [];
   let popups = [];
+  let hasPlacedFirstTower = false;
+  let sceneTime = 0;
 
   let rafId = null;
   let lastTime = 0;
@@ -147,6 +149,7 @@
     projectiles = [];
     particles = [];
     popups = [];
+    hasPlacedFirstTower = false;
     updateHUD();
   }
 
@@ -408,7 +411,14 @@
   }
 
   function drawGrid() {
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)';
+    // Subtle dark tactical backdrop panels for figure-ground contrast
+    ctx.fillStyle = '#0d1520';
+    ctx.fillRect(40, 220, 140, 270);
+    ctx.fillRect(280, 35, 190, 210);
+    ctx.fillRect(580, 220, 150, 190);
+    ctx.fillRect(835, 45, 95, 290);
+
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.05)';
     ctx.lineWidth = 1;
     const step = 40;
     for (let x = 0; x <= W; x += step) {
@@ -429,22 +439,43 @@
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    ctx.strokeStyle = '#182433';
-    ctx.lineWidth = 54;
+    ctx.strokeStyle = '#141e2c';
+    ctx.lineWidth = 58;
     ctx.beginPath();
     ctx.moveTo(PATH[0].x, PATH[0].y);
     for (let i = 1; i < PATH.length; i++) ctx.lineTo(PATH[i].x, PATH[i].y);
     ctx.stroke();
 
-    ctx.strokeStyle = '#25384f';
+    ctx.strokeStyle = '#24374f';
     ctx.lineWidth = 44;
     ctx.stroke();
 
-    ctx.setLineDash([12, 14]);
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.32)';
+    ctx.setLineDash([10, 14]);
+    ctx.strokeStyle = 'rgba(148, 195, 235, 0.34)';
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.setLineDash([]);
+
+    // Entry gate marker
+    ctx.fillStyle = '#fb7185';
+    ctx.fillRect(4, PATH[0].y - 22, 8, 44);
+    ctx.font = 'bold 11px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('IN', 18, PATH[0].y + 4);
+
+    // Base core marker on exit
+    const coreX = W - 26;
+    const coreY = PATH[PATH.length - 1].y;
+    ctx.beginPath();
+    ctx.arc(coreX, coreY, 18, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#38bdf8';
+    ctx.stroke();
+    ctx.fillStyle = '#e6edf5';
+    ctx.textAlign = 'center';
+    ctx.fillText('CORE', coreX, coreY + 4);
   }
 
   function drawPads() {
@@ -484,6 +515,33 @@
         ctx.lineWidth = 1.5;
         ctx.stroke();
       }
+    }
+
+    // First-interaction hint removed once the first tower is placed
+    if (state === 'running' && !hasPlacedFirstTower) {
+      const p = PADS[0];
+      const pulse = 0.5 + 0.5 * Math.sin(sceneTime * 5);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 28 + pulse * 6, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(56, 189, 248, ${0.45 + pulse * 0.4})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      const label = 'Click pad to place tower';
+      ctx.font = 'bold 12px system-ui, sans-serif';
+      const tw = ctx.measureText(label).width + 16;
+      const bx = p.x - tw / 2;
+      const by = p.y - 54;
+      ctx.fillStyle = 'rgba(12, 20, 32, 0.92)';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, tw, 24, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#e6edf5';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, p.x, by + 16);
     }
   }
 
@@ -581,6 +639,7 @@
   function loop(now) {
     const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
     lastTime = now;
+    sceneTime += dt;
     update(dt);
     render();
     rafId = requestAnimationFrame(loop);
@@ -627,6 +686,7 @@
       cooldown: 0,
       angle: 0,
     });
+    hasPlacedFirstTower = true;
     spawnParticles(pad.x, pad.y, spec.color, 8);
     updateHUD();
   });
