@@ -4,6 +4,7 @@
   const canvas = document.getElementById('game-canvas');
   const ctx = canvas.getContext('2d');
 
+  const levelEl = document.getElementById('level-val');
   const waveEl = document.getElementById('wave-val');
   const livesEl = document.getElementById('lives-val');
   const goldEl = document.getElementById('gold-val');
@@ -325,6 +326,7 @@
   function updateHUD() {
     const spec = TOWER_TYPES[selectedType];
     const remaining = gold - spec.cost;
+    if (levelEl) levelEl.textContent = `${currentLevel} / 2`;
     waveEl.textContent = `${wave} / ${TOTAL_WAVES}`;
     livesEl.textContent = String(lives);
     goldEl.textContent = String(gold);
