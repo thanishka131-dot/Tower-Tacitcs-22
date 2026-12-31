@@ -9,6 +9,7 @@
   const goldEl = document.getElementById('gold-val');
   const towersEl = document.getElementById('towers-val');
   const costEl = document.getElementById('cost-val');
+  const afterEl = document.getElementById('after-val');
   const scoreEl = document.getElementById('score-val');
   const startBtn = document.getElementById('start-btn');
   const retryBtn = document.getElementById('retry-btn');
@@ -111,6 +112,7 @@
   let hasPlacedFirstTower = false;
   let sceneTime = 0;
   let focusedPadIndex = 0;
+  let pendingAction = null;
   const heldKeys = new Set();
 
   let rafId = null;
@@ -153,6 +155,7 @@
     particles = [];
     popups = [];
     hasPlacedFirstTower = false;
+    pendingAction = null;
     for (const pad of PADS) {
       pad.state = pad.resetState;
       pad.towerType = null;
@@ -182,11 +185,17 @@
   }
 
   function updateHUD() {
+    const spec = TOWER_TYPES[selectedType];
+    const remaining = gold - spec.cost;
     waveEl.textContent = `${wave} / ${TOTAL_WAVES}`;
     livesEl.textContent = String(lives);
     goldEl.textContent = String(gold);
     towersEl.textContent = `${towers.length} / ${MAX_TOWERS}`;
-    if (costEl) costEl.textContent = `${TOWER_TYPES[selectedType].cost} cr`;
+    if (costEl) costEl.textContent = `${spec.cost} cr`;
+    if (afterEl) {
+      afterEl.textContent = remaining >= 0 ? `${remaining} cr` : `${remaining} cr`;
+      afterEl.style.color = remaining >= 0 ? '#4ade80' : '#fb7185';
+    }
     scoreEl.textContent = String(score);
   }
 
@@ -249,6 +258,17 @@
 
   function update(dt) {
     if (state !== 'running') return;
+
+    // Process queued build/refund action once per press inside update()
+    if (pendingAction) {
+      const action = pendingAction;
+      pendingAction = null;
+      if (action.type === 'build') {
+        executeBuild(action.padIndex);
+      } else if (action.type === 'refund') {
+        executeRefund(action.padIndex);
+      }
+    }
 
     // Wave management
     if (spawnQueue.length > 0) {
@@ -536,14 +556,23 @@
         ctx.stroke();
       }
 
-      if (p.state === 'selected' && towers.length < MAX_TOWERS && gold >= spec.cost) {
+      if (p.state === 'selected' && towers.length < MAX_TOWERS) {
+        const canAfford = gold >= spec.cost;
+        const after = gold - spec.cost;
         ctx.beginPath();
         ctx.arc(p.x, p.y, spec.range, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+        ctx.fillStyle = canAfford ? 'rgba(56, 189, 248, 0.08)' : 'rgba(251, 113, 133, 0.06)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+        ctx.strokeStyle = canAfford ? 'rgba(56, 189, 248, 0.35)' : 'rgba(251, 113, 133, 0.45)';
         ctx.lineWidth = 1.5;
         ctx.stroke();
+
+        // Balance preview badge below selected pad
+        ctx.font = 'bold 11px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        const preview = canAfford ? `-${spec.cost} → ${after} cr` : `Need ${-after} more cr`;
+        ctx.fillStyle = canAfford ? '#4ade80' : '#fb7185';
+        ctx.fillText(preview, p.x, p.y + p.radius + 16);
       }
     }
 
@@ -686,6 +715,16 @@
   function placeTowerAtPad(padIndex) {
     if (state !== 'running') return;
     if (padIndex < 0 || padIndex >= PADS.length) return;
+    pendingAction = { type: 'build', padIndex };
+  }
+
+  function refundTowerAtPad(padIndex) {
+    if (state !== 'running') return;
+    if (padIndex < 0 || padIndex >= PADS.length) return;
+    pendingAction = { type: 'refund', padIndex };
+  }
+
+  function executeBuild(padIndex) {
     const pad = PADS[padIndex];
     if (towers.some((t) => t.padIndex === padIndex)) return;
     if (towers.length >= MAX_TOWERS) {
@@ -694,7 +733,7 @@
     }
     const spec = TOWER_TYPES[selectedType];
     if (gold < spec.cost) {
-      addPopup(pad.x, pad.y - 20, 'Not enough credits', '#fb7185');
+      addPopup(pad.x, pad.y - 20, `Need ${spec.cost - gold} more cr`, '#fb7185');
       return;
     }
     gold -= spec.cost;
@@ -718,12 +757,11 @@
     });
     hasPlacedFirstTower = true;
     spawnParticles(pad.x, pad.y, spec.color, 8);
+    addPopup(pad.x, pad.y - 24, `-${spec.cost} cr`, '#4ade80');
     updateHUD();
   }
 
-  function refundTowerAtPad(padIndex) {
-    if (state !== 'running') return;
-    if (padIndex < 0 || padIndex >= PADS.length) return;
+  function executeRefund(padIndex) {
     const idx = towers.findIndex((t) => t.padIndex === padIndex);
     if (idx === -1) return;
     const removed = towers.splice(idx, 1)[0];
