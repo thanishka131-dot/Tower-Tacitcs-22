@@ -8,6 +8,7 @@
   const livesEl = document.getElementById('lives-val');
   const goldEl = document.getElementById('gold-val');
   const towersEl = document.getElementById('towers-val');
+  const costEl = document.getElementById('cost-val');
   const scoreEl = document.getElementById('score-val');
   const startBtn = document.getElementById('start-btn');
   const retryBtn = document.getElementById('retry-btn');
@@ -109,6 +110,8 @@
   let popups = [];
   let hasPlacedFirstTower = false;
   let sceneTime = 0;
+  let focusedPadIndex = 0;
+  const heldKeys = new Set();
 
   let rafId = null;
   let lastTime = 0;
@@ -183,6 +186,7 @@
     livesEl.textContent = String(lives);
     goldEl.textContent = String(gold);
     towersEl.textContent = `${towers.length} / ${MAX_TOWERS}`;
+    if (costEl) costEl.textContent = `${TOWER_TYPES[selectedType].cost} cr`;
     scoreEl.textContent = String(score);
   }
 
@@ -484,6 +488,7 @@
 
   function drawPads() {
     const hoverPad = getPadAt(hoverPos.x, hoverPos.y);
+    const activePad = hoverPad !== -1 ? hoverPad : focusedPadIndex;
     const spec = TOWER_TYPES[selectedType];
 
     for (let i = 0; i < PADS.length; i++) {
@@ -491,7 +496,7 @@
       const occupied = towers.some((t) => t.padIndex === i);
       if (occupied) {
         p.state = 'completed';
-      } else if (i === hoverPad && state === 'running') {
+      } else if (i === activePad && state === 'running') {
         p.state = 'selected';
       } else {
         p.state = 'idle';
@@ -670,31 +675,29 @@
     rafId = requestAnimationFrame(loop);
   }
 
-  // Input handlers
-  canvas.addEventListener('mousemove', (e) => {
-    hoverPos = getCanvasPos(e);
-    if (pointerEl) {
-      pointerEl.textContent = `${Math.round(hoverPos.x)}, ${Math.round(hoverPos.y)}`;
-    }
-  });
+  // Unified actions shared by pointer and keyboard input
+  function selectTowerType(typeKey) {
+    if (!TOWER_TYPES[typeKey]) return;
+    selectedType = typeKey;
+    towerBtns.forEach((b) => b.classList.toggle('active', b.dataset.type === typeKey));
+    updateHUD();
+  }
 
-  canvas.addEventListener('click', (e) => {
+  function placeTowerAtPad(padIndex) {
     if (state !== 'running') return;
-    const pos = getCanvasPos(e);
-    const padIndex = getPadAt(pos.x, pos.y);
-    if (padIndex === -1) return;
+    if (padIndex < 0 || padIndex >= PADS.length) return;
+    const pad = PADS[padIndex];
     if (towers.some((t) => t.padIndex === padIndex)) return;
     if (towers.length >= MAX_TOWERS) {
-      addPopup(pos.x, pos.y - 20, 'Tower cap reached', '#fb7185');
+      addPopup(pad.x, pad.y - 20, 'Tower cap reached', '#fb7185');
       return;
     }
     const spec = TOWER_TYPES[selectedType];
     if (gold < spec.cost) {
-      addPopup(pos.x, pos.y - 20, 'Not enough credits', '#fb7185');
+      addPopup(pad.x, pad.y - 20, 'Not enough credits', '#fb7185');
       return;
     }
     gold -= spec.cost;
-    const pad = PADS[padIndex];
     pad.state = 'completed';
     pad.towerType = selectedType;
     towers.push({
@@ -716,14 +719,11 @@
     hasPlacedFirstTower = true;
     spawnParticles(pad.x, pad.y, spec.color, 8);
     updateHUD();
-  });
+  }
 
-  canvas.addEventListener('contextmenu', (e) => {
-    e.preventDefault();
+  function refundTowerAtPad(padIndex) {
     if (state !== 'running') return;
-    const pos = getCanvasPos(e);
-    const padIndex = getPadAt(pos.x, pos.y);
-    if (padIndex === -1) return;
+    if (padIndex < 0 || padIndex >= PADS.length) return;
     const idx = towers.findIndex((t) => t.padIndex === padIndex);
     if (idx === -1) return;
     const removed = towers.splice(idx, 1)[0];
@@ -733,13 +733,74 @@
     gold += refund;
     addPopup(removed.x, removed.y - 16, `+${refund} cr`, '#67e8f9');
     updateHUD();
+  }
+
+  // Input handlers
+  canvas.addEventListener('mousemove', (e) => {
+    hoverPos = getCanvasPos(e);
+    const padIndex = getPadAt(hoverPos.x, hoverPos.y);
+    if (padIndex !== -1) focusedPadIndex = padIndex;
+    if (pointerEl) {
+      pointerEl.textContent = `${Math.round(hoverPos.x)}, ${Math.round(hoverPos.y)}`;
+    }
+  });
+
+  canvas.addEventListener('click', (e) => {
+    const pos = getCanvasPos(e);
+    const padIndex = getPadAt(pos.x, pos.y);
+    if (padIndex === -1) return;
+    focusedPadIndex = padIndex;
+    placeTowerAtPad(padIndex);
+  });
+
+  canvas.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const pos = getCanvasPos(e);
+    const padIndex = getPadAt(pos.x, pos.y);
+    if (padIndex === -1) return;
+    focusedPadIndex = padIndex;
+    refundTowerAtPad(padIndex);
   });
 
   towerBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
-      selectedType = btn.dataset.type;
-      towerBtns.forEach((b) => b.classList.toggle('active', b === btn));
+      selectTowerType(btn.dataset.type);
     });
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    const key = e.key.toLowerCase();
+    heldKeys.add(key);
+
+    if (key === '1') selectTowerType('pulse');
+    else if (key === '2') selectTowerType('frost');
+    else if (key === '3') selectTowerType('mortar');
+    else if (key === 'r') startGame();
+    else if (key === 'arrowright' || key === 'arrowdown' || key === 'd' || key === 's') {
+      focusedPadIndex = (focusedPadIndex + 1) % PADS.length;
+    } else if (key === 'arrowleft' || key === 'arrowup' || key === 'a' || key === 'w') {
+      focusedPadIndex = (focusedPadIndex - 1 + PADS.length) % PADS.length;
+    } else if (key === ' ' || key === 'enter') {
+      if (state === 'running') {
+        e.preventDefault();
+        placeTowerAtPad(focusedPadIndex);
+      } else {
+        e.preventDefault();
+        startGame();
+      }
+    } else if (key === 'x' || key === 'backspace') {
+      e.preventDefault();
+      refundTowerAtPad(focusedPadIndex);
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    heldKeys.delete(e.key.toLowerCase());
+  });
+
+  window.addEventListener('blur', () => {
+    heldKeys.clear();
   });
 
   startBtn.addEventListener('click', startGame);
