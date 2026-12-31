@@ -10,6 +10,8 @@
   const towersEl = document.getElementById('towers-val');
   const scoreEl = document.getElementById('score-val');
   const startBtn = document.getElementById('start-btn');
+  const retryBtn = document.getElementById('retry-btn');
+  const pointerEl = document.getElementById('pointer-val');
   const overlay = document.getElementById('overlay');
   const overlayTitle = document.getElementById('overlay-title');
   const overlayMsg = document.getElementById('overlay-msg');
@@ -227,10 +229,11 @@
 
   function getCanvasPos(evt) {
     const rect = canvas.getBoundingClientRect();
-    return {
-      x: ((evt.clientX - rect.left) / rect.width) * W,
-      y: ((evt.clientY - rect.top) / rect.height) * H,
-    };
+    const scaleX = rect.width > 0 ? W / rect.width : 1;
+    const scaleY = rect.height > 0 ? H / rect.height : 1;
+    const x = Math.max(0, Math.min(W, (evt.clientX - rect.left) * scaleX));
+    const y = Math.max(0, Math.min(H, (evt.clientY - rect.top) * scaleY));
+    return { x, y };
   }
 
   function update(dt) {
@@ -586,6 +589,9 @@
   // Input handlers
   canvas.addEventListener('mousemove', (e) => {
     hoverPos = getCanvasPos(e);
+    if (pointerEl) {
+      pointerEl.textContent = `${Math.round(hoverPos.x)}, ${Math.round(hoverPos.y)}`;
+    }
   });
 
   canvas.addEventListener('click', (e) => {
@@ -648,6 +654,7 @@
   });
 
   startBtn.addEventListener('click', startGame);
+  retryBtn.addEventListener('click', startGame);
   overlayBtn.addEventListener('click', startGame);
 
   // Initial render before Start is clicked

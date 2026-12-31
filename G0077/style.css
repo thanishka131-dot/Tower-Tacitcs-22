@@ -22,19 +22,23 @@ body {
   background: radial-gradient(circle at top, #152030 0%, var(--bg) 65%);
   color: var(--text);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
 }
 
 .app {
-  max-width: 1000px;
+  width: 100%;
+  max-width: 1200px;
+  height: 100vh;
   margin: 0 auto;
-  padding: 16px;
+  padding: 12px 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .hud {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -42,8 +46,14 @@ body {
   background: var(--panel);
   border: 1px solid var(--panel-border);
   border-radius: 12px;
-  padding: 10px 16px;
+  padding: 8px 14px;
   flex-wrap: wrap;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .brand {
@@ -125,13 +135,20 @@ body {
 }
 
 .stage {
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  align-items: center;
+  justify-content: center;
 }
 
 .canvas-wrap {
   position: relative;
+  width: 100%;
+  height: 100%;
+  max-width: calc((100vh - 150px) * 16 / 9);
+  aspect-ratio: 16 / 9;
+  max-height: 100%;
   border-radius: 12px;
   overflow: hidden;
   border: 1px solid var(--panel-border);
@@ -142,7 +159,7 @@ body {
 #game-canvas {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
   cursor: crosshair;
 }
 
@@ -183,14 +200,42 @@ body {
 }
 
 .toolbar {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 12px;
   background: var(--panel);
   border: 1px solid var(--panel-border);
   border-radius: 12px;
-  padding: 10px 12px;
+  padding: 8px 12px;
   flex-wrap: wrap;
+}
+
+.tower-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.instructions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.pointer-readout {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  background: #0e1621;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 2px 8px;
+  min-width: 68px;
+  text-align: center;
 }
 
 .tower-btn {

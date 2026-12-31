@@ -22,6 +22,7 @@
       </div>
       <div class="actions">
         <button id="start-btn" class="btn primary">Start</button>
+        <button id="retry-btn" class="btn">Retry</button>
       </div>
     </header>
 
@@ -38,8 +39,10 @@
           </div>
         </div>
       </div>
+    </main>
 
-      <aside class="toolbar" aria-label="Tower selection">
+    <footer class="toolbar" aria-label="Tower selection and instructions">
+      <div class="tower-picker">
         <button class="tower-btn active" data-type="pulse">
           <span class="swatch pulse"></span>
           <span class="name">Pulse</span>
@@ -55,9 +58,12 @@
           <span class="name">Mortar</span>
           <span class="meta">100 cr · Splash</span>
         </button>
-        <div class="hint">Click a glowing pad on the map to build. Right-click a tower to refund.</div>
-      </aside>
-    </main>
+      </div>
+      <div class="instructions">
+        <span>Click a pad to build · Right-click a tower to refund</span>
+        <span id="pointer-val" class="pointer-readout">0, 0</span>
+      </div>
+    </footer>
   </div>
 
   <script src="game.js"></script>
