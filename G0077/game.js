@@ -1,0 +1,657 @@
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+
+  const waveEl = document.getElementById('wave-val');
+  const livesEl = document.getElementById('lives-val');
+  const goldEl = document.getElementById('gold-val');
+  const towersEl = document.getElementById('towers-val');
+  const scoreEl = document.getElementById('score-val');
+  const startBtn = document.getElementById('start-btn');
+  const overlay = document.getElementById('overlay');
+  const overlayTitle = document.getElementById('overlay-title');
+  const overlayMsg = document.getElementById('overlay-msg');
+  const overlayBtn = document.getElementById('overlay-btn');
+  const towerBtns = Array.from(document.querySelectorAll('.tower-btn'));
+
+  const W = canvas.width;
+  const H = canvas.height;
+  const MAX_TOWERS = 8;
+  const TOTAL_WAVES = 8;
+
+  const TOWER_TYPES = {
+    pulse: {
+      name: 'Pulse',
+      cost: 50,
+      range: 145,
+      rate: 0.42,
+      damage: 18,
+      speed: 460,
+      color: '#38bdf8',
+      splash: 0,
+      slow: 0,
+    },
+    frost: {
+      name: 'Frost',
+      cost: 70,
+      range: 130,
+      rate: 0.85,
+      damage: 12,
+      speed: 380,
+      color: '#67e8f9',
+      splash: 0,
+      slow: 0.48,
+    },
+    mortar: {
+      name: 'Mortar',
+      cost: 100,
+      range: 195,
+      rate: 1.55,
+      damage: 44,
+      speed: 280,
+      color: '#f59e0b',
+      splash: 62,
+      slow: 0,
+    },
+  };
+
+  // Path waypoints across the single-screen tactical map
+  const PATH = [
+    { x: -20, y: 120 },
+    { x: 220, y: 120 },
+    { x: 220, y: 400 },
+    { x: 520, y: 400 },
+    { x: 520, y: 150 },
+    { x: 780, y: 150 },
+    { x: 780, y: 390 },
+    { x: W + 24, y: 390 },
+  ];
+
+  // Limited buildable tower pads
+  const PADS = [
+    { x: 130, y: 215 },
+    { x: 315, y: 210 },
+    { x: 315, y: 315 },
+    { x: 425, y: 305 },
+    { x: 425, y: 145 },
+    { x: 615, y: 245 },
+    { x: 690, y: 245 },
+    { x: 685, y: 455 },
+    { x: 865, y: 285 },
+    { x: 135, y: 385 },
+  ];
+
+  const ENEMY_TYPES = {
+    scout: { hp: 42, speed: 92, reward: 12, radius: 11, color: '#fb7185' },
+    sprinter: { hp: 28, speed: 145, reward: 14, radius: 9, color: '#facc15' },
+    brute: { hp: 135, speed: 58, reward: 25, radius: 15, color: '#c084fc' },
+  };
+
+  let state = 'idle'; // idle | running | gameover | victory
+  let selectedType = 'pulse';
+  let hoverPos = { x: -100, y: -100 };
+  let lives = 10;
+  let gold = 180;
+  let score = 0;
+  let wave = 0;
+  let waveCooldown = 1.5;
+  let spawnQueue = [];
+  let spawnTimer = 0;
+
+  let towers = [];
+  let enemies = [];
+  let projectiles = [];
+  let particles = [];
+  let popups = [];
+
+  let rafId = null;
+  let lastTime = 0;
+
+  function buildWaveQueue(waveNum) {
+    const q = [];
+    const scouts = 4 + waveNum * 2;
+    for (let i = 0; i < scouts; i++) q.push('scout');
+    if (waveNum >= 2) {
+      const sprinters = Math.floor(waveNum * 1.4);
+      for (let i = 0; i < sprinters; i++) q.push('sprinter');
+    }
+    if (waveNum >= 3) {
+      const brutes = Math.floor((waveNum - 1) * 0.9);
+      for (let i = 0; i < brutes; i++) q.push('brute');
+    }
+    // Slight deterministic interleave so waves feel tactical
+    const mixed = [];
+    let left = 0;
+    let right = q.length - 1;
+    while (left <= right) {
+      mixed.push(q[left++]);
+      if (left <= right) mixed.push(q[right--]);
+    }
+    return mixed;
+  }
+
+  function resetGame() {
+    lives = 10;
+    gold = 180;
+    score = 0;
+    wave = 0;
+    waveCooldown = 0.8;
+    spawnQueue = [];
+    spawnTimer = 0;
+    towers = [];
+    enemies = [];
+    projectiles = [];
+    particles = [];
+    popups = [];
+    updateHUD();
+  }
+
+  function startGame() {
+    resetGame();
+    state = 'running';
+    overlay.classList.add('hidden');
+    startBtn.textContent = 'Restart';
+    lastTime = performance.now();
+    if (rafId === null) {
+      rafId = requestAnimationFrame(loop);
+    }
+  }
+
+  function endGame(victory) {
+    state = victory ? 'victory' : 'gameover';
+    overlayTitle.textContent = victory ? 'Sector Secured!' : 'Defense Breached';
+    overlayMsg.textContent = victory
+      ? `All ${TOTAL_WAVES} waves cleared with score ${score}.`
+      : `Reached wave ${wave} of ${TOTAL_WAVES}. Final score: ${score}.`;
+    overlayBtn.textContent = 'Play Again';
+    overlay.classList.remove('hidden');
+  }
+
+  function updateHUD() {
+    waveEl.textContent = `${wave} / ${TOTAL_WAVES}`;
+    livesEl.textContent = String(lives);
+    goldEl.textContent = String(gold);
+    towersEl.textContent = `${towers.length} / ${MAX_TOWERS}`;
+    scoreEl.textContent = String(score);
+  }
+
+  function spawnEnemy(typeKey) {
+    const base = ENEMY_TYPES[typeKey];
+    const scale = 1 + (wave - 1) * 0.16;
+    enemies.push({
+      type: typeKey,
+      x: PATH[0].x,
+      y: PATH[0].y,
+      seg: 0,
+      hp: Math.round(base.hp * scale),
+      maxHp: Math.round(base.hp * scale),
+      speed: base.speed,
+      reward: base.reward,
+      radius: base.radius,
+      color: base.color,
+      slowTimer: 0,
+      slowFactor: 1,
+    });
+  }
+
+  function spawnParticles(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 40 + Math.random() * 110;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        life: 0.35 + Math.random() * 0.2,
+        maxLife: 0.55,
+        color,
+        r: 2 + Math.random() * 2.5,
+      });
+    }
+  }
+
+  function addPopup(x, y, text, color) {
+    popups.push({ x, y, text, color, life: 0.75 });
+  }
+
+  function getPadAt(x, y) {
+    for (let i = 0; i < PADS.length; i++) {
+      const p = PADS[i];
+      if (Math.hypot(x - p.x, y - p.y) <= 28) return i;
+    }
+    return -1;
+  }
+
+  function getCanvasPos(evt) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((evt.clientX - rect.left) / rect.width) * W,
+      y: ((evt.clientY - rect.top) / rect.height) * H,
+    };
+  }
+
+  function update(dt) {
+    if (state !== 'running') return;
+
+    // Wave management
+    if (spawnQueue.length > 0) {
+      spawnTimer -= dt;
+      if (spawnTimer <= 0) {
+        const nextType = spawnQueue.shift();
+        spawnEnemy(nextType);
+        spawnTimer = Math.max(0.32, 0.88 - wave * 0.05);
+      }
+    } else if (enemies.length === 0) {
+      if (wave >= TOTAL_WAVES) {
+        endGame(true);
+        return;
+      }
+      waveCooldown -= dt;
+      if (waveCooldown <= 0) {
+        wave += 1;
+        spawnQueue = buildWaveQueue(wave);
+        spawnTimer = 0.25;
+        waveCooldown = 2.6;
+        if (wave > 1) {
+          gold += 35;
+          addPopup(W / 2, 56, `Wave ${wave} (+35 cr)`, '#38bdf8');
+        }
+        updateHUD();
+      }
+    }
+
+    // Update enemies
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      if (e.slowTimer > 0) {
+        e.slowTimer -= dt;
+        if (e.slowTimer <= 0) e.slowFactor = 1;
+      }
+      let remaining = e.speed * e.slowFactor * dt;
+      while (remaining > 0 && e.seg < PATH.length - 1) {
+        const target = PATH[e.seg + 1];
+        const dx = target.x - e.x;
+        const dy = target.y - e.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= remaining) {
+          e.x = target.x;
+          e.y = target.y;
+          e.seg += 1;
+          remaining -= dist;
+        } else {
+          e.x += (dx / dist) * remaining;
+          e.y += (dy / dist) * remaining;
+          remaining = 0;
+        }
+      }
+
+      if (e.seg >= PATH.length - 1) {
+        enemies.splice(i, 1);
+        lives -= 1;
+        addPopup(W - 60, 360, '-1 Life', '#fb7185');
+        updateHUD();
+        if (lives <= 0) {
+          lives = 0;
+          updateHUD();
+          endGame(false);
+          return;
+        }
+      }
+    }
+
+    // Update towers
+    for (const t of towers) {
+      t.cooldown -= dt;
+      if (t.cooldown > 0) continue;
+
+      let target = null;
+      let bestProgress = -1;
+      for (const e of enemies) {
+        const d = Math.hypot(e.x - t.x, e.y - t.y);
+        if (d <= t.range && e.seg > bestProgress) {
+          bestProgress = e.seg;
+          target = e;
+        }
+      }
+
+      if (target) {
+        t.angle = Math.atan2(target.y - t.y, target.x - t.x);
+        t.cooldown = t.rate;
+        projectiles.push({
+          x: t.x + Math.cos(t.angle) * 16,
+          y: t.y + Math.sin(t.angle) * 16,
+          target,
+          tx: target.x,
+          ty: target.y,
+          speed: t.speed,
+          damage: t.damage,
+          color: t.color,
+          splash: t.splash,
+          slow: t.slow,
+        });
+      }
+    }
+
+    // Update projectiles
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const p = projectiles[i];
+      if (p.target && p.target.hp > 0) {
+        p.tx = p.target.x;
+        p.ty = p.target.y;
+      }
+      const dx = p.tx - p.x;
+      const dy = p.ty - p.y;
+      const dist = Math.hypot(dx, dy);
+      const step = p.speed * dt;
+
+      if (dist <= step + 4) {
+        if (p.splash > 0) {
+          spawnParticles(p.tx, p.ty, p.color, 12);
+          for (let j = enemies.length - 1; j >= 0; j--) {
+            const e = enemies[j];
+            if (Math.hypot(e.x - p.tx, e.y - p.ty) <= p.splash) {
+              damageEnemy(e, j, p.damage, p.slow, p.color);
+            }
+          }
+        } else if (p.target) {
+          const idx = enemies.indexOf(p.target);
+          if (idx !== -1) {
+            damageEnemy(p.target, idx, p.damage, p.slow, p.color);
+          }
+          spawnParticles(p.tx, p.ty, p.color, 5);
+        }
+        projectiles.splice(i, 1);
+      } else {
+        p.x += (dx / dist) * step;
+        p.y += (dy / dist) * step;
+      }
+    }
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+
+    // Popups
+    for (let i = popups.length - 1; i >= 0; i--) {
+      const pop = popups[i];
+      pop.y -= 28 * dt;
+      pop.life -= dt;
+      if (pop.life <= 0) popups.splice(i, 1);
+    }
+  }
+
+  function damageEnemy(enemy, index, amount, slow, color) {
+    enemy.hp -= amount;
+    if (slow > 0) {
+      enemy.slowFactor = Math.min(enemy.slowFactor, 1 - slow);
+      enemy.slowTimer = 1.8;
+    }
+    if (enemy.hp <= 0) {
+      enemies.splice(index, 1);
+      gold += enemy.reward;
+      score += enemy.reward * 10;
+      spawnParticles(enemy.x, enemy.y, color, 10);
+      addPopup(enemy.x, enemy.y - 10, `+${enemy.reward}`, '#facc15');
+      updateHUD();
+    }
+  }
+
+  function drawGrid() {
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)';
+    ctx.lineWidth = 1;
+    const step = 40;
+    for (let x = 0; x <= W; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, H);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= H; y += step) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+  }
+
+  function drawPath() {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    ctx.strokeStyle = '#182433';
+    ctx.lineWidth = 54;
+    ctx.beginPath();
+    ctx.moveTo(PATH[0].x, PATH[0].y);
+    for (let i = 1; i < PATH.length; i++) ctx.lineTo(PATH[i].x, PATH[i].y);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#25384f';
+    ctx.lineWidth = 44;
+    ctx.stroke();
+
+    ctx.setLineDash([12, 14]);
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.32)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  function drawPads() {
+    const hoverPad = getPadAt(hoverPos.x, hoverPos.y);
+    const spec = TOWER_TYPES[selectedType];
+
+    for (let i = 0; i < PADS.length; i++) {
+      const p = PADS[i];
+      const occupied = towers.some((t) => t.padIndex === i);
+      const isHover = i === hoverPad && !occupied;
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 24, 0, Math.PI * 2);
+      ctx.fillStyle = occupied ? '#111a26' : isHover ? 'rgba(56,189,248,0.22)' : 'rgba(22,35,51,0.9)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = isHover ? '#38bdf8' : 'rgba(100,145,185,0.45)';
+      ctx.stroke();
+
+      if (!occupied) {
+        ctx.beginPath();
+        ctx.moveTo(p.x - 6, p.y);
+        ctx.lineTo(p.x + 6, p.y);
+        ctx.moveTo(p.x, p.y - 6);
+        ctx.lineTo(p.x, p.y + 6);
+        ctx.strokeStyle = 'rgba(148,195,235,0.45)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      if (isHover && state === 'running' && towers.length < MAX_TOWERS && gold >= spec.cost) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, spec.range, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+  }
+
+  function drawTowers() {
+    for (const t of towers) {
+      ctx.save();
+      ctx.translate(t.x, t.y);
+
+      ctx.beginPath();
+      ctx.arc(0, 0, 18, 0, Math.PI * 2);
+      ctx.fillStyle = '#0f1722';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = t.color;
+      ctx.stroke();
+
+      ctx.rotate(t.angle);
+      ctx.fillStyle = t.color;
+      ctx.fillRect(0, -4, 18, 8);
+
+      ctx.beginPath();
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
+  function drawEnemies() {
+    for (const e of enemies) {
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
+      ctx.fillStyle = e.slowTimer > 0 ? '#67e8f9' : e.color;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#0b1118';
+      ctx.stroke();
+
+      // HP bar
+      const bw = e.radius * 2.2;
+      const bh = 4;
+      const ratio = Math.max(0, e.hp / e.maxHp);
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(e.x - bw / 2, e.y - e.radius - 10, bw, bh);
+      ctx.fillStyle = ratio > 0.5 ? '#22c55e' : ratio > 0.25 ? '#f59e0b' : '#ef4444';
+      ctx.fillRect(e.x - bw / 2, e.y - e.radius - 10, bw * ratio, bh);
+    }
+  }
+
+  function drawProjectiles() {
+    for (const p of projectiles) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.splash > 0 ? 5.5 : 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = p.color;
+      ctx.fill();
+    }
+  }
+
+  function drawParticles() {
+    for (const pt of particles) {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fillStyle = pt.color;
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawPopups() {
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    for (const pop of popups) {
+      ctx.globalAlpha = Math.min(1, pop.life * 1.6);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, pop.y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function render() {
+    ctx.fillStyle = '#0a0f16';
+    ctx.fillRect(0, 0, W, H);
+    drawGrid();
+    drawPath();
+    drawPads();
+    drawTowers();
+    drawEnemies();
+    drawProjectiles();
+    drawParticles();
+    drawPopups();
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+    lastTime = now;
+    update(dt);
+    render();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  // Input handlers
+  canvas.addEventListener('mousemove', (e) => {
+    hoverPos = getCanvasPos(e);
+  });
+
+  canvas.addEventListener('click', (e) => {
+    if (state !== 'running') return;
+    const pos = getCanvasPos(e);
+    const padIndex = getPadAt(pos.x, pos.y);
+    if (padIndex === -1) return;
+    if (towers.some((t) => t.padIndex === padIndex)) return;
+    if (towers.length >= MAX_TOWERS) {
+      addPopup(pos.x, pos.y - 20, 'Tower cap reached', '#fb7185');
+      return;
+    }
+    const spec = TOWER_TYPES[selectedType];
+    if (gold < spec.cost) {
+      addPopup(pos.x, pos.y - 20, 'Not enough credits', '#fb7185');
+      return;
+    }
+    gold -= spec.cost;
+    const pad = PADS[padIndex];
+    towers.push({
+      padIndex,
+      type: selectedType,
+      x: pad.x,
+      y: pad.y,
+      range: spec.range,
+      rate: spec.rate,
+      damage: spec.damage,
+      speed: spec.speed,
+      color: spec.color,
+      splash: spec.splash,
+      slow: spec.slow,
+      cost: spec.cost,
+      cooldown: 0,
+      angle: 0,
+    });
+    spawnParticles(pad.x, pad.y, spec.color, 8);
+    updateHUD();
+  });
+
+  canvas.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    if (state !== 'running') return;
+    const pos = getCanvasPos(e);
+    const padIndex = getPadAt(pos.x, pos.y);
+    if (padIndex === -1) return;
+    const idx = towers.findIndex((t) => t.padIndex === padIndex);
+    if (idx === -1) return;
+    const removed = towers.splice(idx, 1)[0];
+    const refund = Math.round(removed.cost * 0.7);
+    gold += refund;
+    addPopup(removed.x, removed.y - 16, `+${refund} cr`, '#67e8f9');
+    updateHUD();
+  });
+
+  towerBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedType = btn.dataset.type;
+      towerBtns.forEach((b) => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  startBtn.addEventListener('click', startGame);
+  overlayBtn.addEventListener('click', startGame);
+
+  // Initial render before Start is clicked
+  render();
+  rafId = requestAnimationFrame(loop);
+  lastTime = performance.now();
+})();

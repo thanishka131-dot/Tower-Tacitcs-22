@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G0077 — Tower Tactics</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="hud">
+      <div class="brand">
+        <span class="tag">G0077</span>
+        <h1>Tower Tactics</h1>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="label">Wave</span><span id="wave-val">0 / 8</span></div>
+        <div class="stat"><span class="label">Lives</span><span id="lives-val">10</span></div>
+        <div class="stat"><span class="label">Credits</span><span id="gold-val">180</span></div>
+        <div class="stat"><span class="label">Towers</span><span id="towers-val">0 / 8</span></div>
+        <div class="stat"><span class="label">Score</span><span id="score-val">0</span></div>
+      </div>
+      <div class="actions">
+        <button id="start-btn" class="btn primary">Start</button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <div class="canvas-wrap">
+        <canvas id="game-canvas" width="960" height="540"></canvas>
+        <div id="overlay" class="overlay">
+          <div class="panel">
+            <h2 id="overlay-title">Tower Tactics</h2>
+            <p id="overlay-msg">
+              Place up to 8 defensive towers on glowing pads to stop incoming enemy waves.
+            </p>
+            <button id="overlay-btn" class="btn primary">Start Game</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="toolbar" aria-label="Tower selection">
+        <button class="tower-btn active" data-type="pulse">
+          <span class="swatch pulse"></span>
+          <span class="name">Pulse</span>
+          <span class="meta">50 cr · Fast</span>
+        </button>
+        <button class="tower-btn" data-type="frost">
+          <span class="swatch frost"></span>
+          <span class="name">Frost</span>
+          <span class="meta">70 cr · Slow</span>
+        </button>
+        <button class="tower-btn" data-type="mortar">
+          <span class="swatch mortar"></span>
+          <span class="name">Mortar</span>
+          <span class="meta">100 cr · Splash</span>
+        </button>
+        <div class="hint">Click a glowing pad on the map to build. Right-click a tower to refund.</div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
