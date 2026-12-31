@@ -19,12 +19,14 @@
   const overlayTitle = document.getElementById('overlay-title');
   const overlayMsg = document.getElementById('overlay-msg');
   const overlayBtn = document.getElementById('overlay-btn');
+  const nextBtn = document.getElementById('next-btn');
   const towerBtns = Array.from(document.querySelectorAll('.tower-btn'));
 
   const W = canvas.width;
   const H = canvas.height;
-  const MAX_TOWERS = 8;
-  const TOTAL_WAVES = 8;
+  let MAX_TOWERS = 8;
+  let TOTAL_WAVES = 8;
+  let currentLevel = 1;
 
   const TOWER_TYPES = {
     pulse: {
@@ -62,31 +64,74 @@
     },
   };
 
-  // Path waypoints across the single-screen tactical map
-  const PATH = [
-    { x: -20, y: 120 },
-    { x: 220, y: 120 },
-    { x: 220, y: 400 },
-    { x: 520, y: 400 },
-    { x: 520, y: 150 },
-    { x: 780, y: 150 },
-    { x: 780, y: 390 },
-    { x: W + 24, y: 390 },
-  ];
+  // Level 1 and Level 2 configurations
+  const LEVELS = {
+    1: {
+      name: 'Level 1 — Starter',
+      maxTowers: 8,
+      startGold: 180,
+      startLives: 10,
+      totalWaves: 8,
+      path: [
+        { x: -20, y: 120 },
+        { x: 220, y: 120 },
+        { x: 220, y: 400 },
+        { x: 520, y: 400 },
+        { x: 520, y: 150 },
+        { x: 780, y: 150 },
+        { x: 780, y: 390 },
+        { x: W + 24, y: 390 },
+      ],
+      pads: [
+        { id: 0, x: 130, y: 215, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 1, x: 315, y: 210, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 2, x: 315, y: 315, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 3, x: 425, y: 305, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 4, x: 425, y: 145, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 5, x: 615, y: 245, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 6, x: 690, y: 245, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 7, x: 685, y: 455, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 8, x: 865, y: 285, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 9, x: 135, y: 385, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+      ],
+      switches: [],
+    },
+    2: {
+      name: 'Level 2 — Switchyard',
+      maxTowers: 6,
+      startGold: 160,
+      startLives: 8,
+      totalWaves: 8,
+      path: [
+        { x: -20, y: 420 },
+        { x: 180, y: 420 },
+        { x: 180, y: 120 },
+        { x: 460, y: 120 },
+        { x: 460, y: 420 },
+        { x: 740, y: 420 },
+        { x: 740, y: 150 },
+        { x: W + 24, y: 150 },
+      ],
+      pads: [
+        { id: 0, x: 95, y: 300, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 1, x: 270, y: 230, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 2, x: 370, y: 230, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 3, x: 370, y: 340, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 4, x: 555, y: 310, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 5, x: 645, y: 230, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 6, x: 830, y: 265, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+        { id: 7, x: 830, y: 375, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+      ],
+      switches: [
+        { id: 0, x: 320, y: 455, radius: 18, active: false, label: 'SW-A' },
+        { id: 1, x: 600, y: 95, radius: 18, active: false, label: 'SW-B' },
+      ],
+    },
+  };
 
-  // Limited buildable tower pads with position, shape, state, and reset value
-  const PADS = [
-    { id: 0, x: 130, y: 215, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
-    { id: 1, x: 315, y: 210, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
-    { id: 2, x: 315, y: 315, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
-    { id: 3, x: 425, y: 305, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
-    { id: 4, x: 425, y: 145, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
-    { id: 5, x: 615, y: 245, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
-    { id: 6, x: 690, y: 245, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
-    { id: 7, x: 685, y: 455, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
-    { id: 8, x: 865, y: 285, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
-    { id: 9, x: 135, y: 385, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
-  ];
+  let PATH = LEVELS[1].path;
+  let PADS = LEVELS[1].pads.map((p) => ({ ...p }));
+  let SWITCHES = [];
 
   const ENEMY_TYPES = {
     scout: { hp: 42, speed: 92, reward: 12, radius: 11, color: '#fb7185' },
@@ -144,8 +189,15 @@
   }
 
   function resetGame() {
-    lives = 10;
-    gold = 180;
+    const cfg = LEVELS[currentLevel] || LEVELS[1];
+    MAX_TOWERS = cfg.maxTowers;
+    TOTAL_WAVES = cfg.totalWaves;
+    PATH = cfg.path;
+    PADS = cfg.pads.map((p) => ({ ...p, state: p.resetState, towerType: null }));
+    SWITCHES = cfg.switches.map((s) => ({ ...s, active: false }));
+
+    lives = cfg.startLives;
+    gold = cfg.startGold;
     score = 0;
     wave = 0;
     waveCooldown = 0.8;
@@ -159,10 +211,8 @@
     hasPlacedFirstTower = false;
     pendingAction = null;
     elapsedTime = 0;
-    for (const pad of PADS) {
-      pad.state = pad.resetState;
-      pad.towerType = null;
-    }
+    focusedPadIndex = 0;
+    if (nextBtn) nextBtn.style.display = 'none';
     updateHUD();
   }
 
@@ -192,6 +242,9 @@
       ? `All ${TOTAL_WAVES} waves cleared in ${timeStr}. Score: ${score} · Lives left: ${lives}.`
       : `Base core lost all lives on wave ${wave} of ${TOTAL_WAVES} (${timeStr}). Score: ${score}.`;
     overlayBtn.textContent = 'Retry';
+    if (nextBtn) {
+      nextBtn.style.display = victory && currentLevel === 1 ? 'inline-block' : 'none';
+    }
     overlay.classList.remove('hidden');
   }
 
@@ -714,12 +767,30 @@
     ctx.fillRect(0, 0, W, H);
     drawGrid();
     drawPath();
+    drawSwitches();
     drawPads();
     drawTowers();
     drawEnemies();
     drawProjectiles();
     drawParticles();
     drawPopups();
+  }
+
+  function drawSwitches() {
+    for (const sw of SWITCHES) {
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+      ctx.fillStyle = sw.active ? 'rgba(74, 222, 128, 0.25)' : 'rgba(245, 158, 11, 0.16)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = sw.active ? '#4ade80' : '#f59e0b';
+      ctx.stroke();
+
+      ctx.font = 'bold 10px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = sw.active ? '#4ade80' : '#fbbf24';
+      ctx.fillText(sw.label, sw.x, sw.y + 4);
+    }
   }
 
   function loop(now) {
@@ -812,6 +883,13 @@
 
   canvas.addEventListener('click', (e) => {
     const pos = getCanvasPos(e);
+    for (const sw of SWITCHES) {
+      if (state === 'running' && Math.hypot(pos.x - sw.x, pos.y - sw.y) <= sw.radius) {
+        sw.active = !sw.active;
+        addPopup(sw.x, sw.y - 22, `${sw.label} ${sw.active ? 'ON' : 'OFF'}`, sw.active ? '#4ade80' : '#f59e0b');
+        return;
+      }
+    }
     const padIndex = getPadAt(pos.x, pos.y);
     if (padIndex === -1) return;
     focusedPadIndex = padIndex;
@@ -871,6 +949,12 @@
   startBtn.addEventListener('click', startGame);
   retryBtn.addEventListener('click', startGame);
   overlayBtn.addEventListener('click', startGame);
+  if (nextBtn) {
+    nextBtn.addEventListener('click', () => {
+      currentLevel = 2;
+      startGame();
+    });
+  }
 
   // Initial render before Start is clicked
   render();
