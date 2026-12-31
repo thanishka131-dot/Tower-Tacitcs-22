@@ -15,7 +15,6 @@
   const startBtn = document.getElementById('start-btn');
   const retryBtn = document.getElementById('retry-btn');
   const muteBtn = document.getElementById('mute-btn');
-  const pointerEl = document.getElementById('pointer-val');
   const overlay = document.getElementById('overlay');
   const overlayTitle = document.getElementById('overlay-title');
   const overlayMsg = document.getElementById('overlay-msg');
@@ -1021,9 +1020,6 @@
     hoverPos = getCanvasPos(e);
     const padIndex = getPadAt(hoverPos.x, hoverPos.y);
     if (padIndex !== -1) focusedPadIndex = padIndex;
-    if (pointerEl) {
-      pointerEl.textContent = `${Math.round(hoverPos.x)}, ${Math.round(hoverPos.y)}`;
-    }
   });
 
   canvas.addEventListener('click', (e) => {
