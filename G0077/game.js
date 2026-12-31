@@ -716,6 +716,14 @@
       ctx.fill();
 
       ctx.restore();
+
+      // Matching ⚡ symbol on towers when Level 2 SW-A Overclock is active
+      if (currentLevel === 2 && SWITCHES.some((s) => s.label === 'SW-A' && s.active)) {
+        ctx.font = 'bold 10px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#4ade80';
+        ctx.fillText('⚡', t.x, t.y - 22);
+      }
     }
   }
 
@@ -787,6 +795,7 @@
 
   function drawSwitches() {
     for (const sw of SWITCHES) {
+      const symbol = sw.label === 'SW-A' ? '⚡' : '▲';
       ctx.beginPath();
       ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
       ctx.fillStyle = sw.active ? 'rgba(74, 222, 128, 0.25)' : 'rgba(245, 158, 11, 0.16)';
@@ -795,10 +804,14 @@
       ctx.strokeStyle = sw.active ? '#4ade80' : '#f59e0b';
       ctx.stroke();
 
-      ctx.font = 'bold 10px system-ui, sans-serif';
+      ctx.font = 'bold 12px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = sw.active ? '#4ade80' : '#fbbf24';
-      ctx.fillText(sw.label, sw.x, sw.y + 4);
+      ctx.fillText(symbol, sw.x, sw.y + 4);
+
+      ctx.font = 'bold 10px system-ui, sans-serif';
+      const desc = sw.label === 'SW-A' ? 'SW-A Rate' : 'SW-B Mortar';
+      ctx.fillText(desc, sw.x, sw.y + sw.radius + 13);
     }
   }
 
