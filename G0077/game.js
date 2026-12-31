@@ -71,18 +71,18 @@
     { x: W + 24, y: 390 },
   ];
 
-  // Limited buildable tower pads
+  // Limited buildable tower pads with position, shape, state, and reset value
   const PADS = [
-    { x: 130, y: 215 },
-    { x: 315, y: 210 },
-    { x: 315, y: 315 },
-    { x: 425, y: 305 },
-    { x: 425, y: 145 },
-    { x: 615, y: 245 },
-    { x: 690, y: 245 },
-    { x: 685, y: 455 },
-    { x: 865, y: 285 },
-    { x: 135, y: 385 },
+    { id: 0, x: 130, y: 215, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+    { id: 1, x: 315, y: 210, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+    { id: 2, x: 315, y: 315, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+    { id: 3, x: 425, y: 305, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+    { id: 4, x: 425, y: 145, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+    { id: 5, x: 615, y: 245, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+    { id: 6, x: 690, y: 245, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+    { id: 7, x: 685, y: 455, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+    { id: 8, x: 865, y: 285, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
+    { id: 9, x: 135, y: 385, radius: 24, shape: 'circle', state: 'idle', resetState: 'idle', towerType: null },
   ];
 
   const ENEMY_TYPES = {
@@ -150,6 +150,10 @@
     particles = [];
     popups = [];
     hasPlacedFirstTower = false;
+    for (const pad of PADS) {
+      pad.state = pad.resetState;
+      pad.towerType = null;
+    }
     updateHUD();
   }
 
@@ -485,28 +489,49 @@
     for (let i = 0; i < PADS.length; i++) {
       const p = PADS[i];
       const occupied = towers.some((t) => t.padIndex === i);
-      const isHover = i === hoverPad && !occupied;
+      if (occupied) {
+        p.state = 'completed';
+      } else if (i === hoverPad && state === 'running') {
+        p.state = 'selected';
+      } else {
+        p.state = 'idle';
+      }
 
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 24, 0, Math.PI * 2);
-      ctx.fillStyle = occupied ? '#111a26' : isHover ? 'rgba(56,189,248,0.22)' : 'rgba(22,35,51,0.9)';
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = isHover ? '#38bdf8' : 'rgba(100,145,185,0.45)';
-      ctx.stroke();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
 
-      if (!occupied) {
+      if (p.state === 'completed') {
+        ctx.fillStyle = '#0f1824';
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+        ctx.stroke();
+      } else if (p.state === 'selected') {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = 'rgba(22, 35, 51, 0.9)';
+        ctx.fill();
+        ctx.lineWidth = 1.75;
+        ctx.strokeStyle = 'rgba(100, 145, 185, 0.45)';
+        ctx.stroke();
+      }
+
+      if (p.state !== 'completed') {
         ctx.beginPath();
         ctx.moveTo(p.x - 6, p.y);
         ctx.lineTo(p.x + 6, p.y);
         ctx.moveTo(p.x, p.y - 6);
         ctx.lineTo(p.x, p.y + 6);
-        ctx.strokeStyle = 'rgba(148,195,235,0.45)';
+        ctx.strokeStyle = p.state === 'selected' ? '#e6edf5' : 'rgba(148, 195, 235, 0.45)';
         ctx.lineWidth = 2;
         ctx.stroke();
       }
 
-      if (isHover && state === 'running' && towers.length < MAX_TOWERS && gold >= spec.cost) {
+      if (p.state === 'selected' && towers.length < MAX_TOWERS && gold >= spec.cost) {
         ctx.beginPath();
         ctx.arc(p.x, p.y, spec.range, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
@@ -670,6 +695,8 @@
     }
     gold -= spec.cost;
     const pad = PADS[padIndex];
+    pad.state = 'completed';
+    pad.towerType = selectedType;
     towers.push({
       padIndex,
       type: selectedType,
@@ -700,6 +727,8 @@
     const idx = towers.findIndex((t) => t.padIndex === padIndex);
     if (idx === -1) return;
     const removed = towers.splice(idx, 1)[0];
+    PADS[padIndex].state = PADS[padIndex].resetState;
+    PADS[padIndex].towerType = null;
     const refund = Math.round(removed.cost * 0.7);
     gold += refund;
     addPopup(removed.x, removed.y - 16, `+${refund} cr`, '#67e8f9');
