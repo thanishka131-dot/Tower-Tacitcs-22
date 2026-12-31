@@ -99,9 +99,12 @@
     2: {
       name: 'Level 2 — Switchyard',
       maxTowers: 6,
-      startGold: 160,
-      startLives: 8,
+      startGold: 165,
+      startLives: 9,
       totalWaves: 8,
+      waveBonusGold: 40,
+      overclockMultiplier: 1.3,
+      requireSwitchForMortar: true,
       path: [
         { x: -20, y: 420 },
         { x: 180, y: 420 },
@@ -373,8 +376,9 @@
         spawnTimer = 0.25;
         waveCooldown = 2.6;
         if (wave > 1) {
-          gold += 35;
-          addPopup(W / 2, 56, `Wave ${wave} (+35 cr)`, '#38bdf8');
+          const bonus = (LEVELS[currentLevel] && LEVELS[currentLevel].waveBonusGold) || 35;
+          gold += bonus;
+          addPopup(W / 2, 56, `Wave ${wave} (+${bonus} cr)`, '#38bdf8');
         }
         updateHUD();
       }
@@ -419,10 +423,11 @@
       }
     }
 
-    // Update towers (Level 2 SW-A overclocks tower fire rate)
+    // Update towers (Level 2 SW-A overclocks tower fire rate from level config)
+    const cfg = LEVELS[currentLevel] || LEVELS[1];
     const overclock =
       currentLevel === 2 && SWITCHES.some((s) => s.label === 'SW-A' && s.active)
-        ? LEVEL2_CONSTRAINTS.overclockMultiplier
+        ? (cfg.overclockMultiplier || LEVEL2_CONSTRAINTS.overclockMultiplier)
         : 1;
     for (const t of towers) {
       t.cooldown -= dt * overclock;
