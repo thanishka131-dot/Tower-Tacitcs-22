@@ -11,6 +11,7 @@
   const costEl = document.getElementById('cost-val');
   const afterEl = document.getElementById('after-val');
   const scoreEl = document.getElementById('score-val');
+  const timeEl = document.getElementById('time-val');
   const startBtn = document.getElementById('start-btn');
   const retryBtn = document.getElementById('retry-btn');
   const pointerEl = document.getElementById('pointer-val');
@@ -111,6 +112,7 @@
   let popups = [];
   let hasPlacedFirstTower = false;
   let sceneTime = 0;
+  let elapsedTime = 0;
   let focusedPadIndex = 0;
   let pendingAction = null;
   const heldKeys = new Set();
@@ -156,6 +158,7 @@
     popups = [];
     hasPlacedFirstTower = false;
     pendingAction = null;
+    elapsedTime = 0;
     for (const pad of PADS) {
       pad.state = pad.resetState;
       pad.towerType = null;
@@ -174,13 +177,21 @@
     }
   }
 
+  function formatTime(seconds) {
+    const total = Math.floor(seconds);
+    const mins = String(Math.floor(total / 60)).padStart(2, '0');
+    const secs = String(total % 60).padStart(2, '0');
+    return `${mins}:${secs}`;
+  }
+
   function endGame(victory) {
     state = victory ? 'victory' : 'gameover';
+    const timeStr = formatTime(elapsedTime);
     overlayTitle.textContent = victory ? 'Sector Secured!' : 'Defense Breached';
     overlayMsg.textContent = victory
-      ? `All ${TOTAL_WAVES} waves cleared with score ${score}.`
-      : `Reached wave ${wave} of ${TOTAL_WAVES}. Final score: ${score}.`;
-    overlayBtn.textContent = 'Play Again';
+      ? `All ${TOTAL_WAVES} waves cleared in ${timeStr}. Score: ${score} · Lives left: ${lives}.`
+      : `Base core lost all lives on wave ${wave} of ${TOTAL_WAVES} (${timeStr}). Score: ${score}.`;
+    overlayBtn.textContent = 'Retry';
     overlay.classList.remove('hidden');
   }
 
@@ -197,6 +208,12 @@
       afterEl.style.color = remaining >= 0 ? '#4ade80' : '#fb7185';
     }
     scoreEl.textContent = String(score);
+    if (timeEl) {
+      const total = Math.floor(elapsedTime);
+      const mins = String(Math.floor(total / 60)).padStart(2, '0');
+      const secs = String(total % 60).padStart(2, '0');
+      timeEl.textContent = `${mins}:${secs}`;
+    }
   }
 
   function spawnEnemy(typeKey) {
@@ -258,6 +275,14 @@
 
   function update(dt) {
     if (state !== 'running') return;
+
+    elapsedTime += dt;
+    if (timeEl) {
+      const total = Math.floor(elapsedTime);
+      const mins = String(Math.floor(total / 60)).padStart(2, '0');
+      const secs = String(total % 60).padStart(2, '0');
+      timeEl.textContent = `${mins}:${secs}`;
+    }
 
     // Process queued build/refund action once per press inside update()
     if (pendingAction) {
