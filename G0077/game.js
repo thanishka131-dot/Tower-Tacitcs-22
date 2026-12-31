@@ -242,13 +242,18 @@
     return `${mins}:${secs}`;
   }
 
-  function endGame(victory) {
+  function endGame(victory, reason) {
+    if (state === 'victory' || state === 'gameover') return;
     state = victory ? 'victory' : 'gameover';
     const timeStr = formatTime(elapsedTime);
     overlayTitle.textContent = victory ? 'Sector Secured!' : 'Defense Breached';
-    overlayMsg.textContent = victory
-      ? `All ${TOTAL_WAVES} waves cleared in ${timeStr}. Score: ${score} · Lives left: ${lives}.`
-      : `Base core lost all lives on wave ${wave} of ${TOTAL_WAVES} (${timeStr}). Score: ${score}.`;
+    if (reason) {
+      overlayMsg.textContent = `${reason} (${timeStr} · Score: ${score})`;
+    } else {
+      overlayMsg.textContent = victory
+        ? `All ${TOTAL_WAVES} waves cleared in ${timeStr}. Score: ${score} · Lives left: ${lives}.`
+        : `Base core lost all lives on wave ${wave} of ${TOTAL_WAVES} (${timeStr}). Score: ${score}.`;
+    }
     overlayBtn.textContent = 'Retry';
     if (nextBtn) {
       nextBtn.style.display = victory && currentLevel === 1 ? 'inline-block' : 'none';
@@ -366,6 +371,17 @@
       }
     } else if (enemies.length === 0) {
       if (wave >= TOTAL_WAVES) {
+        if (currentLevel === 2) {
+          const inactive = SWITCHES.filter((s) => !s.active).map((s) => s.label);
+          if (inactive.length > 0) {
+            endGame(false, `Mandatory switches still OFF: ${inactive.join(', ')}.`);
+            return;
+          }
+          if (towers.length > MAX_TOWERS) {
+            endGame(false, `Exceeded strict tower cap (${towers.length}/${MAX_TOWERS}).`);
+            return;
+          }
+        }
         endGame(true);
         return;
       }
